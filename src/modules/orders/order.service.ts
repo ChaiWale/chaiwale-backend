@@ -50,7 +50,13 @@ export class OrderService {
    * Browser-submitted prices/totals are NEVER trusted.
    * BillingService computes line totals, taxes, discounts, and round-offs.
    */
-  public static async placeOrder(input: PlaceOrderInput): Promise<{ id: string; orderNumber: string }> {
+  public static async placeOrder(input: PlaceOrderInput): Promise<{
+    id: string;
+    orderNumber: string;
+    subtotal: number;
+    grandTotal: number;
+    items: CreateOrderItemInput[];
+  }> {
     const admin = getSupabaseAdminClient();
     const itemIds = input.items
       .map((it) => it.productId || it.menuItemId)
@@ -136,7 +142,7 @@ export class OrderService {
     }));
 
     // 3. Persist order with verified financial totals in Supabase
-    return OrderRepository.createOrder({
+    const created = await OrderRepository.createOrder({
       customerId: input.customerId,
       orderType: normalizeOrderType(input.orderType),
       deliveryAddress: input.deliveryAddress,
@@ -151,6 +157,13 @@ export class OrderService {
       grandTotal: billingResult.roundedTotal,
       items: orderItemsSnapshot
     });
+
+    return {
+      ...created,
+      subtotal: billingResult.subtotal,
+      grandTotal: billingResult.roundedTotal,
+      items: orderItemsSnapshot
+    };
   }
 
   public static async trackOrder(orderNumber: string): Promise<OrderRecord | null> {

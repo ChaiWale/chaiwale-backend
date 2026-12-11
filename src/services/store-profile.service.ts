@@ -21,8 +21,8 @@ const DEFAULT_PROFILE: StoreProfile = {
   whatsapp: BUSINESS_CONFIG.contact.whatsapp,
   email: BUSINESS_CONFIG.contact.supportEmail,
   upi_id: 'chaiwale@ptyes',
-  opening_time: '08:00 AM',
-  closing_time: '06:00 PM'
+  opening_time: '09:00 AM',
+  closing_time: '12:00 AM'
 };
 
 let cachedProfile: StoreProfile | null = null;

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router, Request, Response, NextFunction } from 'express';
 import { getSupabaseAdminClient } from '../../config/supabase.config';
 import { emailService } from '../notifications/email/email.service';
@@ -98,9 +99,9 @@ export const DEFAULT_PROMO_BANNERS: PromoBanner[] = [
     badge: 'Bhandara & Mass Feasts Catering',
     title: 'Bhandara Hai? Khana Hum Sambhal Lenge.',
     description: 'Temple Bhandaras, Jagran, Seva, and Mass Community Feasts for 50 to 2000+ devotees. 100% Satvik, clean, and prepared with pure ingredients.',
-    image: '/assets/bhandara-banner.jpg',
+    image: 'https://hwbdyuupfobpznfroapa.supabase.co/storage/v1/object/public/chaiwale-assets/bhandara-banner.jpg',
     ctaText: 'Get Bhandara Quote',
-    ctaLink: '/catering#bhandara',
+    ctaLink: '/catering/bhandara',
     whatsappNumber: '918800410441',
     whatsappText: 'Hello Chaiwale, I want to inquire about Bhandara & Religious Feast Catering. Please share custom menu options and quote.',
     theme: 'amber',
@@ -112,7 +113,7 @@ export const DEFAULT_PROMO_BANNERS: PromoBanner[] = [
     badge: '3-Day Trial Meal @ ₹79 Only!',
     title: 'Good Food For A Better You',
     description: 'Ghar jaisa khana, ab door nahi. For PGs, Working Professionals, Bachelors and Anyone Living Away from Home in Delhi NCR.',
-    image: '/assets/monthly-meals-banner.jpg',
+    image: 'https://hwbdyuupfobpznfroapa.supabase.co/storage/v1/object/public/chaiwale-assets/monthly-meals-banner.jpg',
     ctaText: 'WhatsApp Trial Plan',
     ctaLink: 'https://wa.me/918800410441?text=TRIAL',
     whatsappNumber: '918800410441',
@@ -126,7 +127,7 @@ export const DEFAULT_PROMO_BANNERS: PromoBanner[] = [
     badge: 'A Unit of Chaiwale',
     title: 'MOM’S DAAWAT',
     description: 'Ghar Jaisa Swad • Dil Se Pakaya. Authentic Bihari Chicken & Mutton, Champaran Ahuna Handi, Cream Chicken, Lemon Chicken, Butter Chicken, and sizzling kebabs slow cooked in authentic earthen pots.',
-    image: '/assets/moms-daawat-banner.jpg',
+    image: 'https://hwbdyuupfobpznfroapa.supabase.co/storage/v1/object/public/chaiwale-assets/moms-daawat-banner.jpg',
     ctaText: "View Mom's Daawat Menu",
     ctaLink: '/menu#moms-daawat',
     whatsappNumber: '918860909441',
@@ -614,7 +615,7 @@ router.post('/meal-plans/enquire', async (req: Request, res: Response, next: Nex
       return;
     }
 
-    const leadNumber = `MPL-${Date.now().toString().slice(-6)}`;
+    const leadNumber = `MPL-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
     const effectivePlan = planName || planId || 'Meal Plan Subscription';
     const effectivePrice = planPrice ? `₹${planPrice}` : '';
 

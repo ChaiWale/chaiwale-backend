@@ -276,7 +276,15 @@ export class BillingController {
         data: result,
         timestamp: new Date().toISOString()
       });
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.statusCode === 401) {
+        res.status(401).json({
+          success: false,
+          message: err.message || 'Valid 4-digit Access PIN is required.',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
       next(err);
     }
   }

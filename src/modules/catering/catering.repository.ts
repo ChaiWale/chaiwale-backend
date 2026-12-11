@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { getSupabaseAdminClient, getSupabaseClient } from '../../config/supabase.config';
 
 export interface CateringEnquiryInput {
@@ -27,7 +28,7 @@ export class CateringRepository {
       throw new Error('Supabase client not initialized.');
     }
 
-    const leadNumber = `CAT-${Date.now().toString().slice(-6)}`;
+    const leadNumber = `CAT-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
 
     const { data, error } = await client
       .from('catering_enquiries')

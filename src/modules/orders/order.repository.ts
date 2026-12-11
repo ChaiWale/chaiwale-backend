@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { getSupabaseAdminClient } from '../../config/supabase.config';
 
 export interface CreateOrderItemInput {
@@ -65,7 +66,7 @@ export class OrderRepository {
       throw new Error('Supabase admin client not initialized.');
     }
 
-    const orderNumber = `CW-${Date.now().toString().slice(-6)}`;
+    const orderNumber = `CW-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
 
     // 1. Insert order record
     const { data: orderData, error: orderError } = await admin

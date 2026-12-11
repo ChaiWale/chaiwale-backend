@@ -97,21 +97,26 @@ export class OrderController {
         }
       }
 
+      const effectivePaymentMode = req.body.paymentMode || 'CASH';
       const result = await OrderService.placeOrder({
         customerId: resolvedCustomerId,
         orderType: orderType || 'DIRECT_DELIVERY',
         deliveryAddress,
         deliveryDistanceKm: deliveryDistanceKm ? Number(deliveryDistanceKm) : undefined,
         specialInstructions,
+        paymentMode: effectivePaymentMode,
+        transactionRef: req.body.transactionRef ? String(req.body.transactionRef).trim() : undefined,
         items,
         overallDiscountPercent: overallDiscountPercent ? Number(overallDiscountPercent) : undefined,
         additionalCharges: additionalCharges ? Number(additionalCharges) : undefined
       });
 
-      // Build WhatsApp pre-filled message for customer to send to store
-      const itemLines = items.map((it: any) => `• ${it.name || 'Item'} x${it.quantity}`).join('\n');
-      const grandTotal = items.reduce((sum: number, it: any) => sum + (Number(it.unitPrice || 0) * Number(it.quantity || 1)), 0);
-      const waMessage = `Hello Chaiwale! 🙏\n\nNew Order: ${result.orderNumber}\nCustomer: ${customerName}${customerPhone ? `\nPhone: ${customerPhone}` : ''}${deliveryAddress ? `\nAddress: ${deliveryAddress}` : ''}\n\nItems:\n${itemLines}\n\nTotal: ₹${grandTotal}\nPayment: ${req.body.paymentMode || 'CASH'}\n\nPlease confirm this order.`;
+      // Build WhatsApp pre-filled message using authoritative server-computed totals & items
+      const authoritativeItems = result.items || [];
+      const itemLines = authoritativeItems.map((it) => `• ${it.itemName} x${it.quantity}`).join('\n');
+      const grandTotal = result.grandTotal;
+      const subtotal = result.subtotal;
+      const waMessage = `Hello Chaiwale! 🙏\n\nNew Order: ${result.orderNumber}\nCustomer: ${customerName}${customerPhone ? `\nPhone: ${customerPhone}` : ''}${deliveryAddress ? `\nAddress: ${deliveryAddress}` : ''}\n\nItems:\n${itemLines}\n\nTotal: ₹${grandTotal}\nPayment: ${effectivePaymentMode}${req.body.transactionRef ? ` (Ref: ${String(req.body.transactionRef).trim()})` : ''}\n\nPlease confirm this order.`;
       const waResult = buildWhatsAppUrl(DEFAULT_STORE_WHATSAPP, waMessage);
 
       // 1. Dispatch internal operations alert to chaiwale528@gmail.com
@@ -125,16 +130,16 @@ export class OrderController {
           orderType: orderType || 'DIRECT_DELIVERY',
           deliveryAddress: deliveryAddress || undefined,
           specialInstructions: specialInstructions || undefined,
-          items: items.map((it: any) => ({
-            name: it.name || 'Menu Item',
-            quantity: Number(it.quantity || 1),
-            unitPrice: Number(it.unitPrice || 0),
-            total: Number(it.unitPrice || 0) * Number(it.quantity || 1)
+          items: authoritativeItems.map((it) => ({
+            name: it.itemName,
+            quantity: it.quantity,
+            unitPrice: it.unitPrice,
+            total: it.lineTotal
           })),
-          subtotal: grandTotal,
+          subtotal,
           grandTotal,
-          paymentMode: req.body.paymentMode || 'CASH',
-          paymentStatus: req.body.paymentMode === 'UPI' ? 'PENDING' : 'PENDING'
+          paymentMode: effectivePaymentMode,
+          paymentStatus: 'PENDING'
         });
         console.log(`[ORDER NOTIFY] Internal alert email dispatched to store operations for ${result.orderNumber}`);
       } catch (emailErr: any) {
@@ -152,16 +157,16 @@ export class OrderController {
             orderStatus: 'PENDING',
             deliveryAddress: deliveryAddress || undefined,
             specialInstructions: specialInstructions || undefined,
-            items: items.map((it: any) => ({
-              name: it.name || 'Menu Item',
-              quantity: Number(it.quantity || 1),
-              unitPrice: Number(it.unitPrice || 0),
-              total: Number(it.unitPrice || 0) * Number(it.quantity || 1)
+            items: authoritativeItems.map((it) => ({
+              name: it.itemName,
+              quantity: it.quantity,
+              unitPrice: it.unitPrice,
+              total: it.lineTotal
             })),
-            subtotal: grandTotal,
+            subtotal,
             grandTotal,
-            paymentMode: req.body.paymentMode || 'CASH',
-            paymentStatus: req.body.paymentMode === 'UPI' ? 'PENDING' : 'PENDING'
+            paymentMode: effectivePaymentMode,
+            paymentStatus: 'PENDING'
           });
           console.log(`[ORDER NOTIFY] Customer order email dispatched to ${customerEmail} for ${result.orderNumber}`);
         } catch (custEmailErr: any) {
@@ -173,7 +178,8 @@ export class OrderController {
         success: true,
         message: 'Order placed successfully and recorded in database',
         data: {
-          ...result,
+          id: result.id,
+          orderNumber: result.orderNumber,
           whatsAppUrl: waResult.success ? waResult.url : null
         },
         timestamp: new Date().toISOString()

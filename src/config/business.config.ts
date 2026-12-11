@@ -42,8 +42,8 @@ export const BUSINESS_CONFIG = {
     country: 'India',
     countryCode: 'IN',
     coordinates: {
-      latitude: 28.7041,
-      longitude: 77.1025
+      latitude: 28.6989677,
+      longitude: 77.1141765
     }
   },
 

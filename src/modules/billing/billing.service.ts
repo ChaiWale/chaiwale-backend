@@ -327,26 +327,46 @@ export class BillingService {
     const admin = getSupabaseAdminClient();
     if (!admin) throw new Error('Database client not initialized');
 
-    // 1. Verify PIN against khata_offices if provided
+    // 1. Check matching khata_offices account and enforce PIN when account has a PIN
     let accountName = 'Customer';
-    if (pin && cleanPhone) {
+    let matchedOfficeId: string | null = null;
+    if (cleanPhone) {
       const { data: offices } = await admin
         .from('khata_offices')
-        .select('*')
-        .eq('client_pin', pin.trim().toUpperCase());
-      const office = (offices || []).find((o: any) => o.phone.replace(/\D/g, '').endsWith(cleanPhone));
-      if (office) {
-        accountName = office.name;
+        .select('id, name, phone, client_pin')
+        .ilike('phone', `%${cleanPhone}%`);
+
+      const matchingOffice = (offices || []).find((o: any) =>
+        (o.phone || '').replace(/\D/g, '').endsWith(cleanPhone)
+      );
+
+      if (matchingOffice) {
+        matchedOfficeId = matchingOffice.id;
+        if (matchingOffice.client_pin && matchingOffice.client_pin.trim()) {
+          const cleanInputPin = (pin || '').trim().toUpperCase();
+          if (!cleanInputPin || cleanInputPin !== matchingOffice.client_pin.trim().toUpperCase()) {
+            const err: any = new Error('Valid 4-digit Access PIN is required to view bills for this number.');
+            err.statusCode = 401;
+            throw err;
+          }
+        }
+        accountName = matchingOffice.name || accountName;
       }
     }
 
-    // 2. Fetch all invoices matching the customer phone
+    // 2. Fetch customer invoices without arbitrary global 100-row truncation
+    const orFilters = [`department.ilike.%${cleanPhone}%`];
+    if (matchedOfficeId) {
+      orFilters.push(`corporate_client_id.eq.${matchedOfficeId}`);
+    }
+
     const { data: invoices, error } = await admin
       .from('invoices')
       .select(`
         id,
         invoice_number,
         order_id,
+        corporate_client_id,
         invoice_type,
         subtotal,
         tax_amount,
@@ -375,8 +395,9 @@ export class BillingService {
           )
         )
       `)
+      .or(orFilters.join(','))
       .order('created_at', { ascending: false })
-      .limit(100);
+      .limit(250);
 
     if (error) {
       throw new Error(`Failed to query customer invoices: ${error.message}`);
@@ -385,7 +406,8 @@ export class BillingService {
     const matched = (invoices || []).filter((inv: any) => {
       const dept = (inv.department || '').toLowerCase();
       const addr = (inv.orders?.delivery_address || '').toLowerCase();
-      return dept.includes(cleanPhone) || addr.includes(cleanPhone);
+      const isLinkedOffice = matchedOfficeId && inv.corporate_client_id === matchedOfficeId;
+      return isLinkedOffice || dept.includes(cleanPhone) || addr.includes(cleanPhone);
     });
 
     return {
